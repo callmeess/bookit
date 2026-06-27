@@ -1,0 +1,366 @@
+package com.bookit.Api.services.User;
+
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.bookit.Api.config.Security.JWTGenerator;
+import com.bookit.Api.domain.Admin;
+import com.bookit.Api.domain.Role;
+import com.bookit.Api.domain.Token;
+import com.bookit.Api.domain.User;
+import com.bookit.Api.domain.enums.TokenType;
+import com.bookit.Api.infra.repository.AdminRepository;
+import com.bookit.Api.infra.repository.RoleRepository;
+import com.bookit.Api.infra.repository.TokenRepository;
+import com.bookit.Api.infra.repository.UserRepository;
+import com.bookit.Api.services.dto.Auth.AccountReMailModel;
+import com.bookit.Api.services.dto.Auth.AccountRePasswordModel;
+import com.bookit.Api.services.dto.Auth.AccountReUsernameModel;
+import com.bookit.Api.services.dto.Auth.AccountResponse;
+import com.bookit.Api.services.dto.Auth.AuthServiceResult;
+import com.bookit.Api.services.dto.Auth.LoginRequestModel;
+import com.bookit.Api.services.dto.Auth.RegisterRequestModel;
+
+@Service
+public class UserServiceImpl implements UserService {
+
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final AdminRepository adminRepository;
+    private final AuthenticationManager authenticationManager;
+    private final JWTGenerator jwtGenerator;
+    private final TokenRepository tokenRepository;
+
+    @Autowired
+    public UserServiceImpl(UserRepository userRepository, RoleRepository roleRepository,
+            PasswordEncoder passwordEncoder,
+            AdminRepository adminRepository, AuthenticationManager authenticationManager, JWTGenerator jwtGenerator,
+            TokenRepository tokenRepository) {
+        this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
+        this.passwordEncoder = passwordEncoder;
+        this.adminRepository = adminRepository;
+        this.authenticationManager = authenticationManager;
+        this.jwtGenerator = jwtGenerator;
+        this.tokenRepository = tokenRepository;
+    }
+
+    @Transactional
+    @Override
+    public AuthServiceResult registerUserAndSyncRole(RegisterRequestModel registerDto) {
+        var result = new AuthServiceResult();
+        try {
+
+            if (registerDto.getUsername() == null || registerDto.getPassword() == null || registerDto.getEmail() == null
+                    || registerDto.getRoleName() == null || registerDto.getUsername().isEmpty()
+                    || registerDto.getPassword().isEmpty() || registerDto.getEmail().isEmpty()
+                    || registerDto.getRoleName().isEmpty()) {
+                throw new IllegalArgumentException("Missing Credentials");
+            }
+
+            if (userRepository.findByUsername(registerDto.getUsername()).isPresent()) {
+                throw new IllegalArgumentException("Username is already taken!");
+            }
+            User user = new User();
+            user.setUsername(registerDto.getUsername());
+            user.setPassword(passwordEncoder.encode(registerDto.getPassword()));
+            user.setFullname(registerDto.getFullname());
+
+            if (userRepository.findByEmail(registerDto.getEmail()).isPresent()) {
+                throw new IllegalArgumentException("Email is already taken!");
+            }
+            user.setEmail(registerDto.getEmail());
+            Role role = roleRepository.findByRoleName(registerDto.getRoleName());
+            if (role == null) {
+                throw new IllegalArgumentException("Invalid role!");
+            }
+            user.setRole(role);
+            userRepository.save(user);
+
+            boolean isSynced;
+            String message;
+            switch (registerDto.getRoleName().toUpperCase()) {
+                case "ROLE_USER" -> {
+                    isSynced = true;
+                    message = "Registered as User";
+                }
+                case "ROLE_ADMIN" -> {
+                    isSynced = syncAdmin(user);
+                    message = "Registered as Admin";
+                }
+                default -> throw new IllegalArgumentException("Unsupported role type!");
+            }
+
+            // Generate JWT token for the newly registered user
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            registerDto.getUsername(),
+                            registerDto.getPassword()));
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+            String token = jwtGenerator.generateToken(authentication);
+            String refreshToken = jwtGenerator.generateRefreshToken(authentication);
+
+            saveUserToken(user, token, TokenType.BEARER);
+            saveUserToken(user, refreshToken, TokenType.REFRESH);
+
+            result.setToken(token);
+            result.setRefreshToken(refreshToken);
+            result.setMessage(message);
+            result.setResultState(isSynced);
+            return result;
+        } catch (Exception e) {
+            result.setMessage(e.getMessage());
+            result.setResultState(false);
+            return result;
+        }
+    }
+
+    @Transactional
+    public AccountResponse changePassword(AccountRePasswordModel accountData) {
+        var response = new AccountResponse();
+        // Authenticate old password
+        Authentication oldAuthentication = SecurityContextHolder.getContext().getAuthentication();
+        String username = oldAuthentication.getName();
+
+        Optional<User> userOptional = userRepository.findByUsername(username);
+        if (userOptional.isEmpty()) {
+            response.setMessage("User not found");
+            return response;
+        }
+
+        User user = userOptional.get();
+        boolean isPasswordCorrect = passwordEncoder.matches(accountData.getPassword(), user.getPassword());
+        if (!isPasswordCorrect) {
+            response.setMessage("Incorrect password");
+            return response;
+        }
+
+        // Update the password in the database
+        user.setPassword(passwordEncoder.encode(accountData.getNewPassword()));
+        userRepository.save(user);
+
+        // Generate new authentication token
+        SecurityContextHolder.clearContext();
+        Authentication newAuthentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        username,
+                        accountData.getNewPassword()));
+        SecurityContextHolder.getContext().setAuthentication(newAuthentication);
+        String newToken = jwtGenerator.generateToken(newAuthentication);
+        response.setToken(newToken);
+        response.setMessage("Password updated successfully");
+        response.setResultState(true);
+        return response;
+    }
+
+    @Transactional
+    public AccountResponse changeUsername(AccountReUsernameModel accountData) {
+
+        var result = new AccountResponse();
+
+        var oldAuthentication = SecurityContextHolder.getContext().getAuthentication();
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        oldAuthentication.getName(),
+                        accountData.getPassword()));
+
+        Optional<User> userOptional = userRepository.findByUsername(accountData.getUsername());
+        if (userOptional.isEmpty()) {
+            result.setMessage("User not found");
+            result.setResultState(false);
+            return result;
+        }
+
+        Optional<User> user = userRepository.findByUsername(accountData.getNewUsername());
+        if (user.isPresent()) {
+            result.setMessage("Username is already taken!");
+            result.setResultState(false);
+            return result;
+        }
+
+        User oldUser = userOptional.get();
+        User newUser = User.builder()
+                .userId(oldUser.getUserId())
+                .username(accountData.getNewUsername())
+                .password(oldUser.getPassword())
+                .email(oldUser.getEmail())
+                .role(oldUser.getRole())
+                .build();
+        userRepository.save(newUser);
+
+        SecurityContextHolder.clearContext();
+        Authentication newAuthentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        accountData.getNewUsername(),
+                        accountData.getPassword()));
+        SecurityContextHolder.getContext().setAuthentication(newAuthentication);
+        String newToken = jwtGenerator.generateToken(newAuthentication);
+        result.setToken(newToken);
+        result.setMessage("username changed Successfully");
+        result.setResultState(true);
+        return result;
+    }
+
+    @Transactional
+    @Override
+    public AccountResponse changeMail(AccountReMailModel accountData) {
+        // Step 2: Authenticate password
+        String username = jwtGenerator.getUsernameFromJWT(accountData.getToken());
+        authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        username,
+                        accountData.getPassword()));
+
+        var result = new AccountResponse();
+        Optional<User> userOptional = userRepository.findByUsername(accountData.getUsername());
+        if (userOptional.isEmpty()) {
+            result.setMessage("User not found");
+            result.setResultState(false);
+            return result;
+        }
+
+        if (userRepository.findByEmail(accountData.getEmail()).isPresent()) {
+            throw new IllegalArgumentException("Email is already taken!");
+        }
+
+        User user = userOptional.get();
+        user.setEmail(accountData.getEmail());
+        userRepository.save(user);
+
+        result.setMessage("OK");
+        result.setResultState(false);
+        return result;
+    }
+
+    private boolean syncAdmin(User user) {
+        try {
+            Admin admin = new Admin();
+            admin.setUser(user);
+            // admin.setAccessLevel(registerDto.getAccessLevel());
+            adminRepository.save(admin);
+            return true;
+        } catch (Exception e) {
+            System.err.println("Error syncing admin: " + e.getMessage());
+            return false;
+        }
+    }
+
+    @Override
+    public Long getUserIdFromUsername(String username) {
+        return userRepository.findByUsername(username)
+                .map(User::getUserId)
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    }
+
+    @Override
+    public AuthServiceResult loginUser(LoginRequestModel loginDto) {
+
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        loginDto.getUsername(),
+                        loginDto.getPassword()));
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+        String token = jwtGenerator.generateToken(authentication);
+        String refreshToken = jwtGenerator.generateRefreshToken(authentication);
+
+        var usr = userRepository.findById(getUserIdFromUsername(loginDto.getUsername()));
+
+        if (usr.isPresent()) {
+            revokeAllUserTokens(usr.get()); // keep only one valid token
+            saveUserToken(usr.get(), token, TokenType.BEARER);
+            saveUserToken(usr.get(), refreshToken, TokenType.REFRESH);
+        }
+
+        var authServiceResult = new AuthServiceResult();
+        authServiceResult.setMessage("login successfully");
+        authServiceResult.setResultState(true);
+        authServiceResult.setToken(token);
+        authServiceResult.setRefreshToken(refreshToken);
+
+        return authServiceResult;
+    }
+
+    private void saveUserToken(User user, String jwtToken, TokenType tokenType) {
+        var toSaveToken = Token.builder()
+                .user(user)
+                .token(jwtToken)
+                .tokenType(tokenType)
+                .revoked(false)
+                .expired(false)
+                .build();
+        tokenRepository.save(toSaveToken);
+    }
+
+    private void revokeAllUserTokens(User user) {
+        var validUserTokens = tokenRepository.findAllValidTokensByUser(user.getUserId());
+        if (validUserTokens.isEmpty())
+            return;
+        for (var token : validUserTokens) {
+            token.setExpired(true);
+            token.setRevoked(true);
+        }
+        tokenRepository.saveAll(validUserTokens);
+    }
+
+    @Override
+    public AuthServiceResult refreshToken(String refreshToken) {
+        var authServiceResult = new AuthServiceResult();
+        try {
+            if (refreshToken == null || refreshToken.isEmpty()) {
+                throw new IllegalArgumentException("Refresh Token is missing");
+            }
+            // Validate JWT
+            if (!jwtGenerator.validateToken(refreshToken)) {
+                throw new IllegalArgumentException("Refresh Token is invalid");
+            }
+
+            // Validate against DB
+            var storedToken = tokenRepository.findByToken(refreshToken)
+                    .orElseThrow(() -> new IllegalArgumentException("Refresh Token does not exist"));
+
+            if (storedToken.isExpired() || storedToken.isRevoked()) {
+                throw new IllegalArgumentException("Refresh Token is expired or revoked");
+            }
+            if (storedToken.getTokenType() != TokenType.REFRESH) {
+                throw new IllegalArgumentException("Invalid Token Type");
+            }
+
+            // Get User and generate new tokens
+            var user = storedToken.getUser();
+            String username = user.getUsername();
+
+            String newAccessToken = jwtGenerator.generateToken(username);
+            String newRefreshToken = jwtGenerator.generateRefreshToken(username);
+
+            // Revoke old refresh token (storedToken)
+            storedToken.setRevoked(true);
+            storedToken.setExpired(true);
+            tokenRepository.save(storedToken);
+
+            // Save new tokens
+            saveUserToken(user, newAccessToken, TokenType.BEARER);
+            saveUserToken(user, newRefreshToken, TokenType.REFRESH);
+
+            authServiceResult.setToken(newAccessToken);
+            authServiceResult.setRefreshToken(newRefreshToken);
+            authServiceResult.setMessage("Token refreshed successfully");
+            authServiceResult.setResultState(true);
+
+            return authServiceResult;
+
+        } catch (Exception e) {
+            authServiceResult.setMessage(e.getMessage());
+            authServiceResult.setResultState(false);
+            return authServiceResult;
+        }
+    }
+}

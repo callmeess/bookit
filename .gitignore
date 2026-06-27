@@ -1,0 +1,120 @@
+# Maven
+Api/target/
+/pom.xml.tag
+/pom.xml.releaseBackup
+/pom.xml.versionsBackup
+/logs/
+*.log
+Api/.env
+Api/.env.prod
+
+Api/backups/*
+# Gradle
+.gradle/
+/build/
+/!gradle/wrapper/gradle-wrapper.jar
+gradle-app.setting
+
+# IntelliJ IDEA
+.idea/
+/*.iml
+*.ipr
+*.iws
+out/
+
+# Eclipse
+.project
+.classpath
+.settings/
+bin/
+
+# VS Code
+.vscode/
+
+# OS-specific
+.DS_Store
+Thumbs.db
+
+# Logs and temp files
+*.log
+*.tmp
+*.swp
+*.bak
+
+# Spring specific
+*.jar
+*.war
+*.ear
+
+
+# Virtual Environment
+venv/
+env/
+ENV/
+.venv/
+.env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Logs
+*.log
+logs/
+Api/airesponses/
+# Database
+*.db
+*.sqlite3
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Coverage reports
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+.hypothesis/
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+Api/.factorypath
+
+*.mp4
+Api/static/uploads/
+
+Api/AUTO_GENERATE_MIGRATIONS.md
+Api/MIGRATION_WORKFLOW.md
+Api/generate-migration-helper.sh
+Api/generate-schema.sh
+Api/FLYWAY_MIGRATION_GUIDE.md
+Api/extracted_schema_backup.sql
+
+*.mkv
+
+*.class
+class-diagram.md
+Api/ai-testcase-generation-traces/*
