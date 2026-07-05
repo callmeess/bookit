@@ -30,8 +30,11 @@ services:
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
       JWT_EXPIRATION: ${JWT_EXPIRATION}
-    ports:
-      - "8081:8081"
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:8080}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COOKIE_SAME_SITE: ${COOKIE_SAME_SITE:-Lax}
+    expose:
+      - "8081"
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,6 +54,24 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: bookitGateway
+    ports:
+      - "8080:80"
+    volumes:
+      - ./Auth/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - bookit-network
+    healthcheck:
+      test: ["CMD-SHELL", "wget --quiet --tries=1 --spider http://localhost/actuator/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 volumes:
   pgdata:
 networks:
