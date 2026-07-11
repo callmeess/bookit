@@ -1,6 +1,3 @@
--- ============================================================================
--- TABLE DEFINITIONS
--- ============================================================================
 
 -- Roles table
 CREATE TABLE IF NOT EXISTS roles (
@@ -23,9 +20,9 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at timestamp(6) without time zone,
     username character varying(255) NOT NULL,
     role_id bigint NOT NULL,
-    CONSTRAINT uk6dotkott2kjsp8vw4d0m25fb7 UNIQUE (email),
-    CONSTRAINT ukr43af9ap4edm43mmtq01oddj6 UNIQUE (username),
-    CONSTRAINT fkp56c1712k691lhsyewcssf40f FOREIGN KEY (role_id) REFERENCES roles(role_id)
+    CONSTRAINT email_unique_const UNIQUE (email),
+    CONSTRAINT username_unique_const UNIQUE (username),
+    CONSTRAINT user_role_fk FOREIGN KEY (role_id) REFERENCES roles(role_id)
 );
 
 -- Admins table
@@ -34,8 +31,8 @@ CREATE TABLE IF NOT EXISTS admins (
     access_level character varying(255),
     additional_info jsonb,
     user_id bigint NOT NULL,
-    CONSTRAINT ukpiovo1hsx7hi5f9ax85epqya9 UNIQUE (user_id),
-    CONSTRAINT fkgc8dtql9mkq268detxiox7fpm FOREIGN KEY (user_id) REFERENCES users(user_id)
+    CONSTRAINT admin_user_id_key UNIQUE (user_id),
+    CONSTRAINT admin_user_fk FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
 -- Token table
@@ -47,7 +44,7 @@ CREATE TABLE IF NOT EXISTS token (
     token_type character varying(255),
     user_id bigint,
     CONSTRAINT token_token_type_check CHECK (token_type::text = 'BEARER'::text),
-    CONSTRAINT fkj8rfw4x0wjjyibfqq566j4qng FOREIGN KEY (user_id) REFERENCES users(user_id)
+    CONSTRAINT token_user_fk FOREIGN KEY (user_id) REFERENCES users(user_id)
 );
 
 CREATE SEQUENCE IF NOT EXISTS token_seq START WITH 1 INCREMENT BY 50;

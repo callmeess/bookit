@@ -10,11 +10,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.InSpace</groupId>
+    <groupId>com.bookit</groupId>
     <artifactId>Api</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>Api</name>
-    <description>Backend for the InSpace project</description>
+    <description>Backend for the bookit project</description>
     <url/>
     <licenses>
         <license/>

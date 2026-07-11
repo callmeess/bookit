@@ -1,6 +1,6 @@
 spring:
   application:
-    name: ${SPRING_APPLICATION_NAME:InSpace-Api}
+    name: ${SPRING_APPLICATION_NAME:bookit-Api}
   output:
     ansi:
       enabled: ALWAYS
@@ -144,10 +144,10 @@ logging:
     # DataSource Proxy logging for query performance
     net.ttddyy.dsproxy: INFO
     # Custom monitoring logging
-    com.InSpace.Api.config.monitoring: INFO
+    com.bookit.Api.config.monitoring: INFO
     # Repository and Service logging
-    com.InSpace.Api.services: INFO
-    com.InSpace.Api.infra.repository: DEBUG
+    com.bookit.Api.services: INFO
+    com.bookit.Api.infra.repository: DEBUG
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
     file: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
@@ -196,7 +196,7 @@ management:
       service-level-objectives:
         http.server.requests: 100ms,250ms,500ms,1s,2s,5s
     tags:
-      application: inspace-api
+      application: bookit-api
       environment: production
   prometheus:
     metrics:
@@ -209,7 +209,7 @@ management:
         enabled: true
   observations:
     key-values:
-      application: inspace-api
+      application: bookit-api
 
 # Pyroscope Configuration (disabled on Windows, enable in Docker/Linux)
 pyroscope:

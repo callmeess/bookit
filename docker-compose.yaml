@@ -1,7 +1,7 @@
 services:
   postgres:
     image: postgres:18
-    container_name: bookitDB
+    container_name: bookitDB-auth
     environment:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USERNAME}
@@ -14,6 +14,24 @@ services:
       - bookit-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${DB_USERNAME}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  booking-postgres:
+    image: postgres:18
+    container_name: bookitDB-booking
+    environment:
+      POSTGRES_DB: ${BOOKING_DB_NAME}
+      POSTGRES_USER: ${BOOKING_DB_USERNAME}
+      POSTGRES_PASSWORD: ${BOOKING_DB_PASSWORD}
+    ports:
+      - "${BOOKING_DB_PORT}:5432"
+    volumes:
+      - booking-pgdata:/var/lib/postgresql
+    networks:
+      - bookit-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BOOKING_DB_USERNAME:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -51,8 +69,32 @@ services:
       timeout: 10s
       retries: 3
       start_period: 40s
+  booking-api:
+    build:
+      context: Booking/.
+      dockerfile: Dockerfile
+    container_name: bookitBooking
+    environment:
+      DB_HOST: booking-postgres
+      DB_PORT: 5432
+      DB_NAME: ${BOOKING_DB_NAME:-bookitDB-booking}
+      DB_USERNAME: ${BOOKING_DB_USERNAME:-postgres}
+      DB_PASSWORD: ${BOOKING_DB_PASSWORD:-postgres}
+      RABBITMQ_HOST: ${BOOKING_RABBITMQ_HOST:-localhost}
+      RABBITMQ_PORT: ${BOOKING_RABBITMQ_PORT:-5672}
+      RABBITMQ_USERNAME: ${BOOKING_RABBITMQ_USERNAME:-guest}
+      RABBITMQ_PASSWORD: ${BOOKING_RABBITMQ_PASSWORD:-guest}
+      RABBITMQ_VIRTUAL_HOST: ${BOOKING_RABBITMQ_VIRTUAL_HOST:-/}
+    ports:
+      - "8082:8082"
+    depends_on:
+      booking-postgres:
+        condition: service_healthy
+    networks:
+      - bookit-network
 volumes:
   pgdata:
+  booking-pgdata:
 networks:
   bookit-network:
     driver: bridge
