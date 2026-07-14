@@ -119,3 +119,5 @@ Api/extracted_schema_backup.sql
 *.class
 class-diagram.md
 Api/ai-testcase-generation-traces/*
+
+Auth/target/*
