@@ -1,68 +1,39 @@
-# Maven
-Auth/target/*
-/pom.xml.tag
-/pom.xml.releaseBackup
-/pom.xml.versionsBackup
-/logs/
-*.log
-Api/.env
-Api/.env.prod
+# ==================== BUILD ARTIFACTS ====================
+**/target/
+**/build/
+**/out/
+**/bin/
 
-Api/backups/*
-# Gradle
+# ==================== MAVEN ====================
+*.lst
+*.releaseBackup
+*.versionsBackup
+pom.xml.tag
+dependency-reduced-pom.xml
+
+# ==================== GRADLE ====================
 .gradle/
-/build/
-/!gradle/wrapper/gradle-wrapper.jar
+!gradle/wrapper/gradle-wrapper.jar
 gradle-app.setting
 
-*.lst
-# IntelliJ IDEA
+# ==================== IDE - IntelliJ IDEA ====================
 .idea/
-/*.iml
+*.iml
 *.ipr
 *.iws
 out/
 
-# Eclipse
+# ==================== IDE - Eclipse ====================
 .project
 .classpath
 .settings/
+.factorypath
 bin/
 
-# VS Code
+# ==================== IDE - VS Code ====================
 .vscode/
 
-# OS-specific
-.DS_Store
-Thumbs.db
-
-# Logs and temp files
-*.log
-*.tmp
-*.swp
-*.bak
-
-# Spring specific
-*.jar
-*.war
-*.ear
-
-
-# Virtual Environment
-venv/
-env/
-ENV/
-.venv/
-.env/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# OS
+# ==================== OS ====================
 .DS_Store
 .DS_Store?
 ._*
@@ -71,53 +42,78 @@ ENV/
 ehthumbs.db
 Thumbs.db
 
-# Logs
+# ==================== LOGS & TEMP ====================
 *.log
-logs/
-Api/airesponses/
-# Database
-*.db
-*.sqlite3
+*.tmp
+*.swp
+*.swo
+*.bak
+*~
 
-# Environment variables
+# ==================== JAVA ====================
+*.class
+*.jar
+*.war
+*.ear
+
+# ==================== SPRING ====================
+hs_err_pid*
+
+# ==================== GO ====================
+services/search-service/search-service
+services/search-service/*.test
+services/search-service/*.prof
+services/search-service/*.png
+services/search-service/c.out
+
+# ==================== DOCKER ====================
+docker-compose.override.yaml
+
+# ==================== ENVIRONMENT VARIABLES ====================
 .env
 .env.local
 .env.development.local
 .env.test.local
 .env.production.local
+.env.prod
 
-# Coverage reports
+# ==================== DATABASE ====================
+*.db
+*.sqlite3
+*.sqlite
+
+# ==================== TESTING ====================
 htmlcov/
 .tox/
 .coverage
 .coverage.*
-.cache
+.cache/
 nosetests.xml
 coverage.xml
 *.cover
 .hypothesis/
+pytest_cache/
+__pycache__/
 
-# Environment files
-.env
-.env.local
-.env.*.local
-
-Api/.factorypath
-
+# ==================== UPLOADS & TEMP FILES ====================
+**/static/uploads/
+**/uploads/
 *.mp4
-Api/static/uploads/
-
-Api/AUTO_GENERATE_MIGRATIONS.md
-Api/MIGRATION_WORKFLOW.md
-Api/generate-migration-helper.sh
-Api/generate-schema.sh
-Api/FLYWAY_MIGRATION_GUIDE.md
-Api/extracted_schema_backup.sql
-
 *.mkv
+*.avi
+*.mov
 
-*.class
-class-diagram.md
-Api/ai-testcase-generation-traces/*
+# ==================== KUBERNETES SECRETS ====================
+k8s/**/secrets.yaml
+k8s/**/secret*.yaml
+k8s/**/*-secret.yaml
 
-Auth/target/*
+# ==================== TERRAFORM ====================
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfvars
+!*.tfvars.example
+
+# ==================== HELM ====================
+charts/*.tgz

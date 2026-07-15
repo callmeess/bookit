@@ -1,0 +1,14 @@
+package com.notification.model;
+
+public enum NotificationType {
+    BOOKING_CREATED,
+    BOOKING_CONFIRMED,
+    BOOKING_CANCELLED,
+    PAYMENT_COMPLETED,
+    PAYMENT_FAILED,
+    PAYMENT_REFUNDED,
+    TICKET_ISSUED,
+    FLIGHT_REMINDER,
+    FLIGHT_UPDATE,
+    PASSWORD_RESET
+}
